@@ -17,10 +17,13 @@ class AgentStatus(Enum):
 
 
 class AgentRegistry:
+    CACHE_TTL_SECONDS = 30
+
     def __init__(self, storage_backend: str = "memory"):
         self.storage_backend = storage_backend
         self._agents: Dict[str, Dict[str, Any]] = {}
         self._index: Dict[str, List[str]] = {}
+        self._auth_cache: Dict[str, tuple[bool, float]] = {}
 
     def register(self, name: str, agent_type: str, config: Optional[Dict] = None) -> str:
         agent_id = str(uuid.uuid4())
@@ -44,6 +47,32 @@ class AgentRegistry:
 
     def get(self, agent_id: str) -> Optional[Dict[str, Any]]:
         return self._agents.get(agent_id)
+
+    def authorize(self, agent_id: str, user: str) -> bool:
+        """Check authorization with TTL cache. Rechecks on stale entries."""
+        cache_key = f"{agent_id}:{user}"
+        now = time.time()
+        cached = self._auth_cache.get(cache_key)
+        if cached and (now - cached[1]) < self.CACHE_TTL_SECONDS:
+            return cached[0]
+
+        agent = self._agents.get(agent_id)
+        authorized = bool(agent and (user == agent.get("owner") or user in agent.get("authorized_users", [])))
+        self._auth_cache[cache_key] = (authorized, now)
+        return authorized
+
+    def resolve_with_auth(self, agent_id: str, user: str) -> Optional[Dict[str, Any]]:
+        """Resolve agent with authorization recheck. Returns None if unauthorized."""
+        return self._agents.get(agent_id) if self.authorize(agent_id, user) else None
+
+    def invalidate_auth_cache(self, agent_id: str | None = None, user: str | None = None) -> None:
+        """Invalidate auth cache for specific agent/user or whole cache."""
+        if agent_id and user:
+            self._auth_cache.pop(f"{agent_id}:{user}", None)
+        elif agent_id:
+            self._auth_cache = {k: v for k,v in self._auth_cache.items() if not k.startswith(f"{agent_id}:")}
+        else:
+            self._auth_cache.clear()
 
     def list(self, status: Optional[AgentStatus] = None, group: Optional[str] = None) -> List[Dict[str, Any]]:
         agents = self._agents.values()

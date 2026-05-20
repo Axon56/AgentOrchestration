@@ -155,3 +155,25 @@ class TestAgentRegistry:
 # 2025-10-14T11:48:40 update
 
 # 2026-01-29T13:09:29 update
+
+
+class TestRegistryAuth:
+    def test_authorize_cached(self):
+        reg = AgentRegistry()
+        aid = reg.register("test-agent", "worker", {"owner": "alice", "authorized_users": ["bob"]})
+        assert reg.authorize(aid, "alice")
+        assert reg.authorize(aid, "bob")
+        assert not reg.authorize(aid, "eve")
+
+    def test_resolve_with_auth(self):
+        reg = AgentRegistry()
+        aid = reg.register("secure-agent", "worker", {"owner": "admin"})
+        assert reg.resolve_with_auth(aid, "admin") is not None
+        assert reg.resolve_with_auth(aid, "stranger") is None
+
+    def test_invalidate_cache(self):
+        reg = AgentRegistry()
+        aid = reg.register("agent-x", "worker", {"owner": "admin"})
+        assert reg.authorize(aid, "admin")
+        reg.invalidate_auth_cache(aid, "admin")
+        assert (f"{aid}:admin") not in reg._auth_cache
