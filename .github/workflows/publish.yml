@@ -1,0 +1,60 @@
+name: Publish
+
+on:
+  release:
+    types: [published]
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish'
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  check-ref:
+    runs-on: ubuntu-latest
+    outputs:
+      protected: ${{ steps.check.outputs.protected }}
+    steps:
+      - name: Check ref protection
+        id: check
+        run: |
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            echo "protected=true" >> $GITHUB_OUTPUT
+            echo "Publishing from signed tag: ${{ github.ref_name }}"
+          elif [[ "${{ github.ref }}" == "refs/heads/main" ]] || [[ "${{ github.ref }}" == "refs/heads/develop" ]]; then
+            echo "protected=true" >> $GITHUB_OUTPUT
+            echo "Publishing from protected branch: ${{ github.ref_name }}"
+          else
+            echo "protected=false" >> $GITHUB_OUTPUT
+            echo "ERROR: Publishing from unprotected ref: ${{ github.ref }}"
+            echo "Publishing requires a protected branch (main/develop) or a signed version tag (v*)."
+            exit 1
+          fi
+
+  publish:
+    needs: check-ref
+    if: needs.check-ref.outputs.protected == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+      - name: Install dependencies
+        run: uv sync
+      - name: Build package
+        run: uv build
+      - name: Publish to PyPI
+        env:
+          UV_PUBLISH_TOKEN: ${{ secrets.PYPI_TOKEN }}
+        run: uv publish
