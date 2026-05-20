@@ -44,6 +44,30 @@ class Config:
                 return default
         return current
 
+    def get_int(self, key: str, default: int | None = None) -> int:
+        """Get a config value as int. Raises TypeError if value cannot be converted."""
+        value = self.get(key)
+        if value is None:
+            if default is not None:
+                return default
+            raise TypeError(f"Config key '{key}' is not set and no default provided")
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            raise TypeError(f"Config key '{key}' value {value!r} cannot be converted to int")
+
+    def get_float(self, key: str, default: float | None = None) -> float:
+        """Get a config value as float. Raises TypeError if value cannot be converted."""
+        value = self.get(key)
+        if value is None:
+            if default is not None:
+                return default
+            raise TypeError(f"Config key '{key}' is not set and no default provided")
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            raise TypeError(f"Config key '{key}' value {value!r} cannot be converted to float")
+
     def set(self, key: str, value: Any) -> None:
         self._set_nested(key, value)
 
