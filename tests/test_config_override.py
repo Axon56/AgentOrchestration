@@ -38,3 +38,20 @@ class TestCoerceValue:
         assert config.get("app.name") == "my-app"
         assert isinstance(config.get("app.name"), str)
         del os.environ["AO_APP_NAME"]
+
+
+class TestBranchProtection:
+    def test_branch_replacement_raises(self):
+        """Setting a scalar where a dict exists should raise TypeError."""
+        config = Config()
+        config.set("app", {"name": "test", "port": 8080})
+        import pytest
+        with pytest.raises(TypeError, match="Cannot replace config branch"):
+            config.set("app", "scalar_value")
+
+    def test_nested_set_still_works(self):
+        """Setting a specific nested key should still work."""
+        config = Config()
+        config.set("app.name", "test")
+        assert config.get("app.name") == "test"
+        assert isinstance(config.get("app"), dict)

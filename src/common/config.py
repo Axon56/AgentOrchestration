@@ -52,6 +52,13 @@ class Config:
             if part not in current:
                 current[part] = {}
             current = current[part]
+        # Block branch-scalar conflicts: if the target is a dict and value is scalar
+        target = current.get(parts[-1])
+        if isinstance(target, dict) and not isinstance(value, dict):
+            raise TypeError(
+                f"Cannot replace config branch '{key}' (dict) with scalar value {value!r}. "
+                "Use a more specific nested key like '{key}.subfield' instead."
+            )
         current[parts[-1]] = value
 
     def get(self, key: str, default: Any = None) -> Any:
