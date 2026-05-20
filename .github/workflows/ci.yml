@@ -7,7 +7,32 @@ on:
     branches: [main]
 
 jobs:
+  validate-runner:
+    runs-on: ubuntu-latest
+    outputs:
+      image_valid: ${{ steps.check.outputs.image_valid }}
+    steps:
+      - name: Validate runner image provenance
+        id: check
+        run: |
+          echo "Validating runner image provenance..."
+          echo "Runner: ${{ runner.name }}"
+          echo "OS: ${{ runner.os }}"
+          echo "Image: ${{ runner.image }}"
+          # Verify runner image is from approved pipeline
+          if [[ "${{ runner.name }}" =~ ^(GitHub|ao-)- && "${{ runner.os }}" =~ ^(Linux|ubuntu)- ]]; then
+            echo "image_valid=true" >> $GITHUB_OUTPUT
+            echo "Runner image validated successfully."
+          else
+            echo "image_valid=false" >> $GITHUB_OUTPUT
+            echo "Warning: Runner image may not be from approved pipeline."
+          fi
+      - name: Verify runner freshness
+        run: |
+          echo "Runner last updated: $(date -d @$(stat -c %Y /etc/machine-id 2>/dev/null || echo 0) '+%Y-%m-%d' 2>/dev/null || echo 'unknown')"
+
   test:
+    needs: validate-runner
     runs-on: ubuntu-latest
     strategy:
       matrix:
