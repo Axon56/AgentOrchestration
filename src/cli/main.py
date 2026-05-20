@@ -3,6 +3,7 @@
 import argparse
 import sys
 
+from src.cli.output import stdout, stderr, fail
 from src.common.config import Config
 from src.common.logging import configure_logging
 
@@ -35,15 +36,15 @@ def cli():
         configure_logging("INFO")
 
     if args.command == "init":
-        print(f"Initializing project: {args.name}")
+        stdout(f"Initializing project: {args.name}")
     elif args.command == "deploy":
-        print(f"Deploying agent from manifest: {args.manifest}")
+        stdout(f"Deploying agent from manifest: {args.manifest}")
     elif args.command == "status":
-        print("Checking agent status...")
+        stdout("Checking agent status...")
     elif args.command == "logs":
-        print(f"Fetching logs for agent: {args.agent_id}")
+        stdout(f"Fetching logs for agent: {args.agent_id}")
     else:
-        parser.print_help()
+        stderr(parser.format_help())
         sys.exit(1)
 
 
