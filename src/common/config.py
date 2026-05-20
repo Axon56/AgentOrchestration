@@ -5,6 +5,28 @@ import json
 from typing import Any, Dict, Optional
 
 
+def _coerce_value(value: str) -> Any:
+    """Coerce environment variable string values to appropriate types.
+    
+    Tries to parse as int first, then float, falling back to string.
+    This ensures AO_APP_PORT=8080 stores as int(8080), not "8080".
+    """
+    if not isinstance(value, str):
+        return value
+    # Try int
+    try:
+        return int(value)
+    except ValueError:
+        pass
+    # Try float
+    try:
+        return float(value)
+    except ValueError:
+        pass
+    # Fall back to string
+    return value
+
+
 class Config:
     def __init__(self, config_path: Optional[str] = None):
         self._data: Dict[str, Any] = {}
@@ -21,7 +43,7 @@ class Config:
         for key, value in os.environ.items():
             if key.startswith(prefix):
                 config_key = key[len(prefix):].lower().replace("_", ".")
-                self._set_nested(config_key, value)
+                self._set_nested(config_key, _coerce_value(value))
 
     def _set_nested(self, key: str, value: Any) -> None:
         parts = key.split(".")
