@@ -18,10 +18,14 @@ class RuntimeState(Enum):
     CRASHED = "crashed"
 
 
+import tempfile
+import shutil
+
 class AgentRuntime:
     def __init__(self):
         self._processes: Dict[str, subprocess.Popen] = {}
         self._states: Dict[str, RuntimeState] = {}
+        self._temp_dirs: Dict[str, str] = {}
 
     def start(self, agent_id: str, command: list, env: Optional[Dict] = None) -> bool:
         if agent_id in self._processes and self._processes[agent_id].poll() is None:
@@ -76,6 +80,28 @@ class AgentRuntime:
     def is_running(self, agent_id: str) -> bool:
         proc = self._processes.get(agent_id)
         return proc is not None and proc.poll() is None
+
+    def create_temp_dir(self, agent_id: str) -> str:
+        """Create a temporary directory for agent run files, tracked for cleanup."""
+        if agent_id in self._temp_dirs:
+            return self._temp_dirs[agent_id]
+        tmp = tempfile.mkdtemp(prefix=f"ao_{agent_id}_")
+        self._temp_dirs[agent_id] = tmp
+        logger.debug(f"Created temp dir {tmp} for agent {agent_id}")
+        return tmp
+
+    def cleanup(self, agent_id: str) -> None:
+        """Deterministically clean up all resources for an agent: stop process, remove temp dirs."""
+        self.stop(agent_id)
+        tmp = self._temp_dirs.pop(agent_id, None)
+        if tmp and os.path.exists(tmp):
+            shutil.rmtree(tmp, ignore_errors=True)
+            logger.info(f"Cleaned up temp dir {tmp} for agent {agent_id}")
+
+    def cleanup_all(self) -> None:
+        """Clean up all agents and their resources."""
+        for agent_id in list(self._processes.keys()):
+            self.cleanup(agent_id)
 
 # 2019-01-11T10:56:26 update
 

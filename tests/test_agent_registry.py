@@ -155,3 +155,23 @@ class TestAgentRegistry:
 # 2025-10-14T11:48:40 update
 
 # 2026-01-29T13:09:29 update
+
+
+class TestRuntimeCleanup:
+    def test_create_temp_dir(self):
+        runtime = AgentRuntime()
+        tmp = runtime.create_temp_dir("test-agent")
+        assert os.path.exists(tmp)
+        assert tmp.startswith("/tmp/ao_test-agent_")
+        runtime.cleanup("test-agent")
+        assert not os.path.exists(tmp)
+
+    def test_cleanup_removes_temp_dir(self):
+        runtime = AgentRuntime()
+        runtime.create_temp_dir("agent-1")
+        runtime.create_temp_dir("agent-2")
+        runtime.cleanup("agent-1")
+        assert "agent-1" not in runtime._temp_dirs
+        assert "agent-2" in runtime._temp_dirs
+        runtime.cleanup_all()
+        assert len(runtime._temp_dirs) == 0
